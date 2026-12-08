@@ -1,0 +1,24 @@
+name: Test
+
+# Runs `npm test` on every pull request and every push, whatever files changed,
+# so a PR always gets a pass or fail (ncssm-yac/yakkety#232: PRs here sat for
+# weeks with no check at all, and the monitor counts that as never green).
+# No secrets, no network: the tests use fakes only.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
