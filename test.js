@@ -196,7 +196,7 @@ test('logs show counts only: no names, birthdays, message or secrets', async () 
     const { logs } = await fullRun(env, { sheet: DUE_SHEET() });
     const out = logs.join('\n');
     ['Ada', 'Test', 'Ben', 'Sample', md(0), md(7), 'Yakkety here', 'gh-secret', 'tok', 'PRIVATE KEY'].forEach((s) => assert.ok(!out.includes(s), JSON.stringify(env) + ' leaked ' + s));
-    assert.ok(/Today: 1, one week out: 1\./.test(out));
+    assert.ok(/Today: 1, three days out: 0, one week out: 1\./.test(out), out);
   }
 });
 
@@ -216,7 +216,8 @@ test('a dry run reads the Sheet but never posts', async () => {
 });
 
 test('a quiet day posts nothing and is not reported as posted', async () => {
-  const { result, calls } = await fullRun({ GH_TOKEN: 'gh' }, { sheet: [HEADER, row('Cy', 'Demo', md(3))] });
+  // 3 days out is a reminder day now, so use 5 (not 0, 3 or 7).
+  const { result, calls } = await fullRun({ GH_TOKEN: 'gh' }, { sheet: [HEADER, row('Cy', 'Demo', md(5))] });
   assert.strictEqual(result, 'quiet');
   assert.ok(!calls.some((c) => c.url.startsWith('https://api.github.com/')));
 });
@@ -266,9 +267,11 @@ test('today is the New York date, not the UTC one', () => {
   assert.deepStrictEqual(todayInNewYork(new Date('2027-01-01T05:30:00Z')), d(2027, 1, 1));
 });
 
-test('workflow: posts as TEST to YAC IT, and only a real post marks the day done', () => {
+test('workflow: real reminders go to YAC Leadership, samples to YAC IT, and only a real post marks the day done', () => {
   const wf = require('fs').readFileSync(require('path').join(__dirname, '.github', 'workflows', 'daily.yml'), 'utf8');
-  assert.ok(/^\s*SPACE: it$/m.test(wf) && /^\s*TEST: 'true'$/m.test(wf), 'test phase: YAC IT, marked TEST');
+  // Live in YAC Leadership since Nov 6, 2026; made-up samples still go to YAC IT.
+  assert.ok(/^\s*SPACE: \$\{\{ inputs\.sample == true && 'it' \|\| 'leadership' \}\}$/m.test(wf), 'real posts to YAC Leadership, samples to YAC IT');
+  assert.ok(/^\s*TEST: 'false'$/m.test(wf), 'real reminders are not marked TEST');
   const saves = wf.split('\n').filter((l) => /if: .*steps\.remind\.outputs\.result/.test(l));
   assert.strictEqual(saves.length, 2);
   saves.forEach((l) => assert.ok(l.trim() === "if: steps.remind.outputs.result == 'posted'", l));
