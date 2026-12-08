@@ -123,7 +123,10 @@ jobs:
       # reminders (Oct 20 to Nov 2, 2026). Failing here makes the ci: check in
       # Yakkety's monitor see it too.
       - name: Did today get its reminder?
-        if: github.event.schedule == '17 18 * * *' && steps.remind.outcome != 'success' && steps.done.outputs.cache-hit != 'true'
+        # Only a run that passed the 8 AM gate can miss today's reminder. A 6 PM-slot
+        # run that GitHub starts after midnight is gated out (go=false) and is not a
+        # miss (#238); the monitor's "reminder ran in the last 30 hours" check covers that day.
+        if: github.event.schedule == '17 18 * * *' && steps.gate.outputs.go == 'true' && steps.remind.outcome != 'success' && steps.done.outputs.cache-hit != 'true'
         env:
           GO: ${{ steps.gate.outputs.go }}
         run: |

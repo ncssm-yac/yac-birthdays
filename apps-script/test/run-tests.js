@@ -157,4 +157,12 @@ test('daily.yml accepts the inputs the script sends', () => {
   ['dry_run:', 'sample:', 'caller:'].forEach((k) => assert.ok(inputs.includes(k), k + ' is not a daily.yml input'));
 });
 
+test('a 6 PM-slot run gated out before 8 AM is not counted as a missed reminder (#238)', () => {
+  const wf = fs.readFileSync(path.join(__dirname, '..', '..', '.github', 'workflows', 'daily.yml'), 'utf8');
+  const step = wf.slice(wf.indexOf('- name: Did today get its reminder?'));
+  const cond = step.split('\n').find((l) => l.trim().startsWith('if:'));
+  assert.ok(cond, 'the reminder check has no if: line');
+  assert.ok(cond.includes("steps.gate.outputs.go == 'true'"), 'the reminder check fails runs the 8 AM gate skipped');
+});
+
 console.log(passed + ' Apps Script tests passed.');
